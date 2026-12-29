@@ -342,16 +342,20 @@ function rows(){
   const q=$('q').value.trim(),b=$('br').value;
   D[cur].forEach(calc);
   const af=$('alertFilter')?.value||'',pm=$('pmFilter')?.value||'';
-  return D[cur].map((o,i)=>({o,i})).filter(({o})=>(!b||o.branch===b)&&(!q||String(o.name||'').includes(q)||String(o.code||'').includes(q))&&(!af||(af==='alerts'?warns(o).length>0:warns(o).length===0))&&(!pm||String(o.pm||'')===pm));
+  return D[cur].map((o,i)=>({o,i})).filter(({o})=>(!b||String(o.branch||'').trim()===b)&&(!q||String(o.name||'').includes(q)||String(o.code||'').includes(q))&&(!af||(af==='alerts'?warns(o).length>0:warns(o).length===0))&&(!pm||String(o.pm||'')===pm));
 }
+// ترتيب ثابت للفروع في الفلتر. كل سطر: الاسم كما في الشيت، وبعده أسماء بديلة مقبولة. أي فرع مش هنا بيظهر في الآخر أبجديًا.
+const BRANCH_ORDER=[['Al Iman'],['Doaa El Ezaby','Doaa'],['El Radwan'],['El Salam'],['Dr. Hala','Hala'],['Elshefa','Shefaa'],['Dr. Eman','Eman'],['New Eman'],['Dr. Enas','Enas'],['Boshra'],['Dr. Bishoy','Bishoy'],['San George'],['Dr. Emad','Emad'],['Emad New','New Emad'],['Dr. Nivine','Nivine'],['Lowa Al Islam','Lowaa El Islam'],['Dr. Marco','Marco'],['Dr. Michael','Michael'],['Dr. Mariam','Mariam'],['Dr. Naguib','Naguib'],['Nour'],['Medicine Warehouse','Medicine Warhouse'],['Accessories Warehouse','Accessories Warhouse'],['Joker'],['Accounts headquarters','Accounts']];
+const bKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'');
+const BRANCH_RANK=new Map();BRANCH_ORDER.forEach((names,i)=>names.forEach(n=>BRANCH_RANK.set(bKey(n),i)));
+const branchRank=b=>BRANCH_RANK.has(bKey(b))?BRANCH_RANK.get(bKey(b)):1e6;
+const branchCmp=(a,b)=>branchRank(a)-branchRank(b)||a.localeCompare(b,'ar');
 function render(){
   $('tabs').innerHTML=['s','d'].filter(t=>D[t].length).map(t=>`<button type="button" class="${t===cur?'':'off'}" data-t="${t}">${LBL[t]} (${D[t].length})</button>`).join('');
-  const brs=[...new Set(D[cur].map(o=>o.branch||'(بدون فرع)'))];
   const keep=$('br').value;
-  $('br').innerHTML='<option value="">كل الفروع</option>'+brs.map(b=>`<option>${b==='(بدون فرع)'?'':b}</option>`.replace('<option></option>','<option value="">كل الفروع</option>')).join('');
-  $('br').value=keep;
-  $('br').innerHTML=['<option value="">كل الفروع</option>',...[...new Set(D[cur].map(o=>o.branch).filter(Boolean))].map(b=>`<option>${b}</option>`)].join('');
-  $('br').value=keep;
+  const brs=[...new Set(D[cur].map(o=>String(o.branch||'').trim()).filter(Boolean))].sort(branchCmp);
+  $('br').innerHTML='<option value="">كل الفروع</option>'+brs.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');
+  $('br').value=brs.includes(keep)?keep:'';
   const pkeep=$('pmFilter').value;const pms=[...new Set(D[cur].map(o=>String(o.pm||'').trim()).filter(Boolean))].sort();$('pmFilter').innerHTML='<option value="">كل طرق القبض</option>'+pms.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');$('pmFilter').value=pms.includes(pkeep)?pkeep:'';
   draw();
 }
